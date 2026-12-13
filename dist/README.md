@@ -1,4 +1,7 @@
-# Redux Series: Form Spells — 1.1.0-beta.3
+# Redux Series: Form Spells — 1.1.0
+
+Full release requested by the author. Content unchanged from beta.3; version and release URLs updated. Offline validation passed; live Foundry testing remains outstanding. Minimum declared Foundry 14.371 and PF2e 8.7.2 are not live-verified. Back up worlds before updating. The previous 1.0.1 release remains available.
+
 
 Rules baseline: text recovered directly from Form Spell Reduxpub.afpub (embedded errata ends at 1.4). Existing module baseline: 1.0.1. PF2e reference: supplied 8.7.2 archive; Foundry 14.371 minimum declared to match that system. Not live tested.
 
