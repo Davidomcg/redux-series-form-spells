@@ -1,0 +1,59 @@
+name: Publish Form Spells 1.1.0
+on:
+  push:
+    branches:
+      - beta/1.1.0-beta.3
+    paths:
+      - .github/workflows/publish-1.1.0.yml
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and prepare release
+        run: |
+          echo 'ecb5c4d2826d31094b539f16cc46db5795e3457c6111848918515aabd258718d  dist/module.zip' | sha256sum -c -
+          echo '87669d7e2da929a67f871b22b4a802684336c131fed025d6be4b0c864ac65942  dist/source.zip' | sha256sum -c -
+          python - <<'PY'
+          import json, pathlib, zipfile, shutil
+          p=pathlib.Path('dist')
+          out=pathlib.Path('release')
+          out.mkdir()
+          m=json.loads((p/'module.json').read_text())
+          assert m['version']=='1.1.0-beta.3'
+          m['version']='1.1.0'
+          m['manifest']='https://github.com/Davidomcg/redux-series-form-spells/releases/latest/download/module.json'
+          m['download']='https://github.com/Davidomcg/redux-series-form-spells/releases/download/1.1.0/module.zip'
+          mt=json.dumps(m,ensure_ascii=False,indent=2)+'\n'
+          notes='# Redux Series: Form Spells — 1.1.0\n\nFull release requested by the author. Content unchanged from beta.3; version and release URLs updated. Offline validation passed; live Foundry testing remains outstanding. Minimum declared Foundry 14.371 and PF2e 8.7.2 are not live-verified. Back up worlds before updating. The previous 1.0.1 release remains available.\n\n'+(p/'README.md').read_text().split('\n',1)[1]
+          (out/'module.json').write_text(mt)
+          (out/'README.md').write_text(notes)
+          for name in ('module.zip','source.zip'):
+              with zipfile.ZipFile(p/name) as src, zipfile.ZipFile(out/name,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as dst:
+                  assert src.testzip() is None
+                  for f in src.namelist():
+                      dst.writestr(f,mt if f=='module.json' else notes if f=='README.md' else src.read(f))
+              with zipfile.ZipFile(out/name) as z:
+                  assert z.testzip() is None and z.read('module.json')==(out/'module.json').read_bytes()
+          shutil.rmtree('packs')
+          with zipfile.ZipFile(out/'module.zip') as z:
+              for f in z.namelist():
+                  if f.startswith('packs/'):
+                      assert '..' not in pathlib.PurePosixPath(f).parts
+                      z.extract(f,'.')
+          shutil.copy(out/'module.json','module.json')
+          shutil.copy(out/'README.md','README.md')
+          for f in out.iterdir(): shutil.copy(f,p/f.name)
+          PY
+      - name: Commit release source and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- module.json README.md packs dist
+          git commit -m "Release Redux Series: Form Spells 1.1.0"
+          git push origin HEAD:refs/heads/beta/1.1.0-beta.3
+          gh release create 1.1.0 release/module.json release/module.zip release/source.zip release/README.md --target "$(git rev-parse HEAD)" --title "Redux Series: Form Spells 1.1.0" --notes-file release/README.md --latest
